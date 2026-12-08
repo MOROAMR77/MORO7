@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>KL-31001 Digital Logic Lab</title>
+<meta name="claude:search" content="Interactive simulator that looks like the KL-31001 digital logic lab trainer with a breadboard module, 7400 and 7402 chips, data switches, pulser switches, LED indicators, DC power supply and logic probe. Click two jacks or breadboard holes to wire them; it reports output contention and LEDs without a driver.">
+<style>
+:root{--dev:#c3c7d0;--pan:#d5d8df;--line:#8d95a6;--ink:#1d2330;--card:#fff;--bad:#b3261e;--ok:#1a7f4b;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--dev:#1c212b;--pan:#2a303c;--line:#4a5365;--ink:#e8ebf2;--card:#1d222d;--bad:#ff8a80;--ok:#4cd08b}}
+:root[data-theme="dark"]{--dev:#1c212b;--pan:#2a303c;--line:#4a5365;--ink:#e8ebf2;--card:#1d222d;--bad:#ff8a80;--ok:#4cd08b}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--dev);color:var(--ink);font-family:system-ui,"Segoe UI",Tahoma,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:10px}
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px;font-size:14px}
+button,select{font:inherit;padding:6px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);cursor:pointer}
+.wrap{overflow-x:auto;border-radius:12px;border:1px solid var(--line)}
+svg{display:block;width:100%;min-width:1000px;height:auto;direction:ltr}
+svg text{fill:var(--ink);font-family:system-ui,Arial,sans-serif;font-size:12px}
+.w{fill:none;stroke-width:5;stroke-linecap:round;cursor:pointer;opacity:.92}.w:hover{opacity:.45}
+.j{cursor:pointer}.j:hover .o{fill:#e6a95a}
+.st{margin-top:8px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 14px;font-size:14px}
+.st ul{margin:0;padding-inline-start:20px}.bad{color:var(--bad)}.ok{color:var(--ok)}
+</style>
+</head>
+<body>
+<main>
+<div class="bar">
+<label>الشريحة: <select id="chip"><option value="7400">7400 NAND</option><option value="7402">7402 NOR</option></select></label>
+<button id="demo">مثال: بوابة NOT</button>
+<button id="clear">مسح الأسلاك</button>
+<span style="color:var(--line)">اضغط على نقطتين لتوصيلهم، واضغط على السلك لمسحه، واضغط على السويتش لقلبه.</span>
+</div>
+<div class="wrap"><svg id="svg" viewBox="0 0 1300 800" role="img" aria-label="جهاز KL-31001 مع بريدبورد وشريحة وسويتشات ولمبات"></svg></div>
+<div class="st" id="status"></div>
+</main>
+<script>
+var NS="http://www.w3.org/2000/svg",svg=document.getElementById("svg");
+var SW=[0,0,0,0],PA=0,PB=0,clk=0,wires=[],sel=null,chip="7400",ci=0,N={};
+var COL=["#e24b4a","#2f7fe0","#1d9e75","#e07a1f","#7f5fe0","#d4537e","#b58a1a","#333"];
+var G={"7400":{t:"nand",g:[[1,2,3],[4,5,6],[10,9,8],[13,12,11]]},"7402":{t:"nor",g:[[2,3,1],[5,6,4],[8,9,10],[11,12,13]]}};
+function E(t,a,p,x){var e=document.createElementNS(NS,t);for(var k in a)e.setAttribute(k,a[k]);(p||svg).appendChild(e);if(x!==undefined)e.textContent=x;return e}
+function T(x,y,s,p,sz,an){return E("text",{x:x,y:y,"text-anchor":an||"middle","font-size":sz||12},p,s)}
+function P(x,y,w,h,title,p){E("rect",{x:x,y:y,width:w,height:h,rx:8,fill:"var(--pan)",stroke:"var(--line)","stroke-width":2});if(title)T(x+w/2,y+20,title,0,14)}
+function knob(x,y,r){E("circle",{cx:x,cy:y,r:r,fill:"#15181f",stroke:"#000"});E("line",{x1:x,y1:y,x2:x-r*.5,y2:y-r*.8,stroke:"#fff","stroke-width":3,"stroke-linecap":"round"})}
+var jl=[];
+function J(id,x,y,ring){N[id]=[x,y];jl.push([id,x,y,ring||"#6b4410"])}
+function hole(id,x,y){N[id]=[x,y];jl.push([id,x,y,"h"])}
+var U;
+function find(x){while(U[x]!==x)x=U[x];return x}
+function un(a,b){a=find(a);b=find(b);if(a!==b)U[a]=b}
+function sim(){
+U={};var ids=Object.keys(N).concat(["V5"]);for(var c=1;c<=30;c++){ids.push("T"+c,"B"+c)}["R1","R2","R3","R4"].forEach(function(k){ids.push(k)});
+ids.forEach(function(k){U[k]=k});
+for(var c=1;c<=30;c++){"abcde".split("").forEach(function(r){un("h"+c+r,"T"+c)});"fghij".split("").forEach(function(r){un("h"+c+r,"B"+c)});
+[1,2,3,4].forEach(function(k){un("r"+k+"_"+c,"R"+k)})}
+["GNDa","GNDb","GNDc","GNDd","GND1","GND2","GND3","GND4","AP2"].forEach(function(g){un(g,"GND1")});
+for(var i=0;i<4;i++)un("S"+i,"S"+i+"c");un("F1","CF1");un("PA","PA2");un("PAn","PAn2");un("PB","PB2");un("PBn","PBn2");
+var pn=function(p){return p<=7?"B"+(15+p):"T"+(16+14-p)};
+wires.forEach(function(w){un(w.a,w.b)});
+var wired={};wires.forEach(function(w){wired[find(w.a)]=1;wired[find(w.b)]=1});
+var powered=find(pn(14))===find("V5")&&find(pn(7))===find("GND1");
+var cd=G[chip],outs=[null,null,null,null],val={},drv={},probs=[];
+var used=false;for(var p=1;p<=14;p++)if(wired[find(pn(p))])used=true;
+for(var it=0;it<8;it++){drv={};
+var d=function(id,v,s){var r=find(id);(drv[r]=drv[r]||[]).push({s:s,v:v})};
+for(var i=0;i<4;i++)d("S"+i,SW[i],"SW"+i);d("PA",PA,"SWA");d("PAn",PA?0:1,"SWA'");d("PB",PB,"SWB");d("PBn",PB?0:1,"SWB'");
+d("V5",1,"+5V");d("GND1",0,"GND");d("F1",clk,"1Hz");
+cd.g.forEach(function(g,i){if(powered&&outs[i]!==null)d(pn(g[2]),outs[i],"gate "+(i+1))});
+val={};Object.keys(drv).forEach(function(r){val[r]=drv[r][0].v});
+cd.g.forEach(function(g,i){var a=val[find(pn(g[0]))],b=val[find(pn(g[1]))];if(a===undefined)a=1;if(b===undefined)b=1;
+outs[i]=powered?(cd.t==="nand"?(a&&b?0:1):(a||b?0:1)):null})}
+Object.keys(drv).forEach(function(r){var s=[];drv[r].forEach(function(x){if(s.indexOf(x.s)<0)s.push(x.s)});if(s.length>1)probs.push("تعارض مخارج: "+s.join(" و ")+" على نفس النقطة")});
+cd.g.forEach(function(g){[g[0],g[1]].forEach(function(p){if(wired[find(pn(p))]&&val[find(pn(p))]===undefined)probs.push("pin "+p+" دخل مش متوصل بمصدر")})});
+if(used&&!powered)probs.push("الشريحة مش متغذية: pin 14 على +5V و pin 7 على GND");
+for(var n=0;n<16;n++)if(wired[find("L"+n)]&&val[find("L"+n)]===undefined)probs.push("L"+n+" متوصل بس مفيش حاجة بتغذيه");
+if(find("V5")===find("GND1"))probs.push("قصر بين +5V و GND");
+return{val:val,probs:probs.filter(function(v,i,a){return a.indexOf(v)===i})}}
+function lever(x,y,on,id){var g=E("g",{style:"cursor:pointer"});E("circle",{cx:x,cy:y,r:17,fill:"#9fb0b8",stroke:"#566"},g);E("rect",{x:x-5,y:on?y-30:y,width:10,height:30,rx:4,fill:"#eef"},g);E("circle",{cx:x,cy:on?y-30:y+30,r:6,fill:"#e22"},g);g.onclick=function(){if(id<4)SW[id]^=1;else if(id==4)PA^=1;else PB^=1;draw()}}
+function draw(){
+var r=sim();svg.innerHTML="";jl=[];N={};
+var lamps=[],ctr=function(){};
+P(0,0,1300,800);
+T(20,42,"KL-31001",0,32,"start");T(20,64,"DIGITAL LOGIC LAB",0,15,"start");
+P(10,75,240,95,"LINE SIGNAL");knob(55,125,22);T(160,105,"OUTPUT 6Vr.m.s.",0,12);J("LS1",135,135,"#c22");J("LS2",190,135,"#c22");
+P(10,180,240,150,"STANDARD FREQUENCY");T(40,215,"TTL");T(210,215,"CMOS");
+["50Hz/60Hz","1MHz","1Hz","GND"].forEach(function(s,i){var y=236+i*28;T(125,y+4,s);var rc=["#c22","#cb0","#27c","#111"][i];J(["F50","F1M","F1","GNDa"][i],40,y,rc);J(["CF50","CF1M","CF1","GNDb"][i],210,y,rc)});
+P(10,340,240,250,"CLOCK GENERATOR");T(40,375,"TTL");T(210,375,"CMOS");J("CK1",40,400,"#c22");J("CK2",210,400,"#cb0");J("GNDc",40,440,"#111");J("GNDd",210,440,"#111");T(125,404,"OUTPUT");T(125,444,"GND");
+T(125,478,"RANGE");knob(125,515,24);T(125,558,"FREQUENCY");
+P(10,600,240,180,"THUMBWHEEL SWITCHES");E("rect",{x:28,y:635,width:82,height:50,fill:"#eee",stroke:"#999"});[8,4,2,1].forEach(function(v,i){J("TW"+v,205,640+i*28);T(180,644+i*28,""+v)});J("TWc",70,745);T(70,775,"COMMON");
+P(270,10,740,120,"LOGIC INDICATORS");
+for(var i=0;i<16;i++){var n=15-i,x=300+i*44,v=r.val[find("L"+n)]===1;var cl=[["#2e8b3a","#0f3a14"],["#d8c030","#4a4210"],["#e04040","#4a1414"]][n%3==0?0:n%2?1:2];
+E("circle",{cx:x,cy:50,r:13,fill:v?cl[0]:cl[1],stroke:"#000"});T(x,84,"L"+n);J("L"+n,x,108)}
+P(1030,10,260,240,"DIGITAL DISPLAYS");for(var i=0;i<4;i++){E("rect",{x:1048+i*50,y:34,width:42,height:56,fill:"#3a0d0d"});T(1069+i*50,76,"8",0,34).setAttribute("style","fill:#6a1818");T(1069+i*50,106,"D"+(3-i))}
+["DP","A","B","C","D"].forEach(function(s,k){var y=130+k*26;T(1275,y+4,s,0,12,"end");for(var i=0;i<4;i++)J("DS"+k+i,1069+i*50,y)});
+P(1030,260,260,85,"SPEAKER");J("SP1",1080,310);J("SP2",1125,310);E("polygon",{points:"1180,300 1200,300 1220,285 1220,335 1200,320 1180,320",fill:"none",stroke:"var(--ink)","stroke-width":2});
+P(1030,355,260,125,"DC POWER SUPPLY");[["V5","#c22","+5V"],["M5","#27c","-5V"],["P12","#cb0","+12V"],["M12","#eee","-12V"]].forEach(function(a,i){J(a[0],1065+i*50,395,a[1]);T(1065+i*50,424,a[2]);J("GND"+(i+1),1065+i*50,450,"#111")});
+P(1030,600,260,180,"ADJUST POWER");J("AP1",1070,650,"#c22");J("AP2",1240,650,"#111");T(1155,654,"OUTPUT");T(1155,676,"1.5V~15V");knob(1155,735,26);
+P(270,140,740,445,"");T(285,160,"AC-90001   BREADBOARD MODULE",0,15,"start");
+E("rect",{x:290,y:172,width:700,height:400,rx:8,fill:"#f4efe2",stroke:"#7a8aa0"});
+E("line",{x1:300,y1:195,x2:980,y2:195,stroke:"#e02020"});E("line",{x1:300,y1:560,x2:980,y2:560,stroke:"#2050e0"});
+[[1,185],[2,205],[3,530],[4,550]].forEach(function(k){for(var c=1;c<=30;c++)if(c%6)hole("r"+k[0]+"_"+c,310+(c-1)*22,k[1])});
+"abcde".split("").forEach(function(l,k){T(298,256+k*22,l,0,10);for(var c=1;c<=30;c++)hole("h"+c+l,310+(c-1)*22,252+k*22)});
+"fghij".split("").forEach(function(l,k){T(298,424+k*22,l,0,10);for(var c=1;c<=30;c++)hole("h"+c+l,310+(c-1)*22,420+k*22)});
+for(var c=1;c<=30;c+=2)T(310+(c-1)*22,236,""+c,0,10);
+E("rect",{x:300,y:362,width:680,height:36,fill:"#e0dccd"});
+for(var p=1;p<=14;p++){var up=p>7,x=310+((up?16+14-p:15+p)-1)*22;E("rect",{x:x-4,y:up?340:402,width:8,height:up?20:18,fill:"#b5b8bf"})}
+E("rect",{x:628,y:358,width:156,height:44,rx:5,fill:"#26262b",stroke:"#000"});E("path",{d:"M628,372 a7,7 0 0 1 0,16",fill:"none",stroke:"#999","stroke-width":2});T(706,386,chip,0,15).setAttribute("style","fill:#eee;font-size:15px");
+P(270,600,200,180,"PULSER SWITCHES");T(305,640,"B");T(350,640,"B'");T(395,640,"A");T(440,640,"A'");["PB","PBn","PA","PAn"].forEach(function(k,i){J(k,305+i*45,665);J(k+"2",305+i*45,705)});T(285,670,"TTL",0,10);lever(327,740,PB,5);lever(417,740,PA,4);T(327,780,"SWB");T(417,780,"SWA");
+P(480,600,370,180,"DATA SWITCHES");for(var i=0;i<4;i++){var n=3-i,x=530+i*85;T(x,640,"SW"+n+" out");J("S"+n,x,665);J("S"+n+"c",x,705);lever(x,745,SW[n],n);T(x,785,"SW"+n)}
+P(860,600,160,180,"LOGIC PROBE");var pv=r.val[find("LPI")];E("circle",{cx:900,cy:650,r:13,fill:pv===1?"#e33":"#4a1414",stroke:"#000"});E("circle",{cx:960,cy:650,r:13,fill:pv===0?"#3c3":"#143a14",stroke:"#000"});T(900,682,"HI");T(960,682,"LO");J("LPI",900,740);T(900,770,"INPUT");J("LPP",960,740);T(960,770,"PULSE");
+var gw=E("g",{});
+wires.forEach(function(w,i){var a=N[w.a],b=N[w.b];if(!a||!b)return;var s=40+Math.hypot(a[0]-b[0],a[1]-b[1])*.15;
+var p=E("path",{d:"M"+a+" C"+a[0]+","+(a[1]+s)+" "+b[0]+","+(b[1]+s)+" "+b,class:"w",stroke:w.c},gw);E("title",{},p,"اضغط لمسح السلك");p.onclick=function(){wires.splice(i,1);draw()}});
+jl.forEach(function(j){var id=j[0],x=j[1],y=j[2],g=E("g",{class:"j"}),s=sel===id;
+if(j[3]==="h"){E("circle",{cx:x,cy:y,r:4.5,fill:s?"#2f7fe0":"#333"},g);E("circle",{cx:x,cy:y,r:9,fill:"transparent"},g)}
+else{E("circle",{cx:x,cy:y,r:13,fill:"#c98a3b",stroke:s?"#2f7fe0":"#6b4410","stroke-width":s?4:2,class:"o"},g);E("circle",{cx:x,cy:y,r:8,fill:j[3]},g);E("circle",{cx:x,cy:y,r:3.5,fill:"#111"},g)}
+g.onclick=function(){if(sel===null)sel=id;else if(sel===id)sel=null;else{wires.push({a:sel,b:id,c:COL[ci++%COL.length]});sel=null}draw()}});
+var st=document.getElementById("status");
+st.innerHTML=r.probs.length?"<ul class='bad'>"+r.probs.map(function(p){return"<li>"+p+"</li>"}).join("")+"</ul>":(wires.length?"<span class='ok'>مفيش مشاكل في التوصيل.</span>":"لسه مفيش أسلاك. جرّب زر المثال.")}
+document.getElementById("chip").onchange=function(){chip=this.value;draw()};
+document.getElementById("clear").onclick=function(){wires=[];sel=null;draw()};
+document.getElementById("demo").onclick=function(){chip="7400";document.getElementById("chip").value="7400";SW=[0,0,0,0];ci=0;sel=null;
+wires=[["V5","h16a"],["GND2","h22j"],["S0","h16j"],["S0","h17j"],["h18i","L4"]].map(function(x){return{a:x[0],b:x[1],c:COL[ci++%COL.length]}});draw()};
+setInterval(function(){clk^=1;if(wires.length)draw()},500);
+draw();draw();
+</script>
+</body>
+</html>
